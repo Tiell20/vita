@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VITA — AI Stunting Detection & Clinical Expert System</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet" />
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       BACKGROUND GRID & NOISE OVERLAY
+  ═══════════════════════════════════════════════════════════ -->
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-scanlines" aria-hidden="true"></div>
+  <canvas id="particleCanvas" aria-hidden="true"></canvas>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       TOP SYSTEM BAR
+  ═══════════════════════════════════════════════════════════ -->
+  <header class="system-bar" role="banner">
+    <div class="system-bar__left">
+      <span class="system-bar__label">SYS</span>
+      <span class="blinking-dot"></span>
+      <span id="sysTime" class="system-bar__clock">--:--:--</span>
+      <span class="system-bar__separator">│</span>
+      <span class="system-bar__tag">VITA-CORE v2.4.1</span>
+    </div>
+    <div class="system-bar__center">
+      <span class="logo-mark">▶</span>
+      <h1 class="system-bar__title">V·I·T·A</h1>
+      <span class="logo-mark">◀</span>
+    </div>
+    <div class="system-bar__right">
+      <span class="status-chip status-chip--online">
+        <span class="chip-dot"></span>AI ENGINE ONLINE
+      </span>
+      <span class="system-bar__separator">│</span>
+      <span class="system-bar__tag">WHO/KEMENKES-2024</span>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       MAIN LAYOUT — 2 PANEL
+  ═══════════════════════════════════════════════════════════ -->
+  <main class="workspace" role="main">
+
+    <!-- ───────────────────────────────────────────────────────
+         LEFT PANEL: INPUT + KAMERA
+    ─────────────────────────────────────────────────────────── -->
+    <section class="panel panel--input" aria-label="Panel Input Pasien">
+
+      <!-- Panel Header -->
+      <div class="panel__header">
+        <span class="panel__header-icon">⬡</span>
+        <span class="panel__header-title">PATIENT DATA INTAKE</span>
+        <span class="panel__header-id">MODULE_01</span>
+      </div>
+
+      <!-- ─── CAMERA MODULE ─────────────────────────────────── -->
+      <div class="camera-module">
+        <div class="camera-module__label">
+          <span class="pulse-dot"></span>
+          OPTICAL SENSOR — YOLOv8 POSE FEED
+        </div>
+
+        <!-- Video Viewport + HUD Overlay -->
+        <div class="camera-viewport" id="cameraViewport">
+          <video id="videoFeed" autoplay playsinline muted></video>
+          <canvas id="captureCanvas"></canvas>
+
+          <!-- Overlay: Corner Brackets -->
+          <div class="hud-corner hud-corner--tl" aria-hidden="true"></div>
+          <div class="hud-corner hud-corner--tr" aria-hidden="true"></div>
+          <div class="hud-corner hud-corner--bl" aria-hidden="true"></div>
+          <div class="hud-corner hud-corner--br" aria-hidden="true"></div>
+
+          <!-- Overlay: Crosshair -->
+          <div class="hud-crosshair" aria-hidden="true">
+            <div class="crosshair-v"></div>
+            <div class="crosshair-h"></div>
+            <div class="crosshair-center"></div>
+          </div>
+
+          <!-- Overlay: Scan Line -->
+          <div class="hud-scanline" id="hudScanline" aria-hidden="true"></div>
+
+          <!-- Overlay: Side Rulers -->
+          <div class="hud-ruler hud-ruler--left" aria-hidden="true">
+            <span>1.8M</span><span>1.6M</span><span>1.4M</span>
+            <span>1.2M</span><span>1.0M</span><span>0.8M</span>
+            <span>0.6M</span>
+          </div>
+
+          <!-- Overlay: Bottom Status Bar -->
+          <div class="hud-status-bar" aria-hidden="true">
+            <span id="camStatusText">[ INITIALIZING OPTICAL FEED... ]</span>
+            <span class="hud-coord" id="hudCoord">X:000 Y:000</span>
+          </div>
+
+          <!-- Overlay: Classification Grid -->
+          <div class="hud-classification" aria-hidden="true">
+            <span>POSE_DETECT: <span class="hud-val" id="poseDetect">STANDBY</span></span>
+            <span>CONF: <span class="hud-val" id="confVal">--.--%</span></span>
+          </div>
+
+          <!-- Captured Preview Overlay -->
+          <div class="capture-flash" id="captureFlash" aria-hidden="true"></div>
+          <div class="captured-badge" id="capturedBadge" aria-hidden="true">
+            ✓ FRAME CAPTURED
+          </div>
+        </div>
+
+        <!-- Camera Controls -->
+        <div class="camera-controls">
+          <button class="btn btn--secondary" id="btnCamera" type="button">
+            <span class="btn-icon">◉</span>
+            <span class="btn-text">INISIALISASI KAMERA</span>
+          </button>
+          <button class="btn btn--capture" id="btnCapture" type="button" disabled>
+            <span class="btn-icon">⬛</span>
+            <span class="btn-text">AMBIL FOTO</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ─── PATIENT DATA FORM ──────────────────────────────── -->
+      <div class="form-module">
+        <div class="form-module__label">
+          <span class="pulse-dot pulse-dot--green"></span>
+          SUBJECT PARAMETER INPUT
+        </div>
+
+        <div class="form-grid">
+          <!-- Nama -->
+          <div class="form-field form-field--full">
+            <label class="form-label" for="inputNama">
+              <span class="label-prefix">▸</span> NAMA SUBJEK
+            </label>
+            <div class="input-wrapper">
+              <input
+                class="form-input"
+                type="text"
+                id="inputNama"
+                name="nama"
+                placeholder="MASUKKAN NAMA LENGKAP..."
+                autocomplete="off"
+                required
+              />
+              <span class="input-line"></span>
+            </div>
+          </div>
+
+          <!-- Usia -->
+          <div class="form-field">
+            <label class="form-label" for="inputUsia">
+              <span class="label-prefix">▸</span> USIA (BULAN)
+            </label>
+            <div class="input-wrapper">
+              <input
+                class="form-input"
+                type="number"
+                id="inputUsia"
+                name="usia_bulan"
+                placeholder="0–60"
+                min="0"
+                max="60"
+                required
+              />
+              <span class="input-line"></span>
+            </div>
+          </div>
+
+          <!-- Jenis Kelamin -->
+          <div class="form-field">
+            <label class="form-label" for="inputGender">
+              <span class="label-prefix">▸</span> JENIS KELAMIN
+            </label>
+            <div class="input-wrapper select-wrapper">
+              <select class="form-input form-select" id="inputGender" name="gender" required>
+                <option value="" disabled selected>— PILIH —</option>
+                <option value="L">LAKI-LAKI (M)</option>
+                <option value="P">PEREMPUAN (F)</option>
+              </select>
+              <span class="select-arrow">▾</span>
+              <span class="input-line"></span>
+            </div>
+          </div>
+
+          <!-- Gejala -->
+          <div class="form-field form-field--full">
+            <label class="form-label" for="inputGejala">
+              <span class="label-prefix">▸</span> GEJALA / KELUHAN KLINIS
+            </label>
+            <div class="input-wrapper">
+              <textarea
+                class="form-input form-textarea"
+                id="inputGejala"
+                name="gejala"
+                placeholder="DESKRIPSIKAN GEJALA: BB KURANG, LAMBAT TUMBUH, NAFSU MAKAN BURUK, PUCAT, RAMBUT RAPUH..."
+                rows="3"
+              ></textarea>
+              <span class="input-line"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Submit Button -->
+        <button class="btn btn--primary btn--submit" id="btnSubmit" type="button" disabled>
+          <span class="btn-glow"></span>
+          <span class="btn-icon">⬡</span>
+          <span class="btn-text">PROSES EVALUASI AI</span>
+          <span class="btn-sub">KIRIM KE YOLOV8 PIPELINE</span>
+        </button>
+
+        <!-- Validation Message -->
+        <div class="validation-msg" id="validationMsg" role="alert"></div>
+      </div>
+
+    </section>
+
+    <!-- ───────────────────────────────────────────────────────
+         RIGHT PANEL: HUD HASIL DIAGNOSIS
+    ─────────────────────────────────────────────────────────── -->
+    <section class="panel panel--output" aria-label="Panel Hasil Diagnosis" id="outputPanel">
+
+      <!-- Panel Header -->
+      <div class="panel__header">
+        <span class="panel__header-icon">⬡</span>
+        <span class="panel__header-title">DIAGNOSTIC HUD MONITOR</span>
+        <span class="panel__header-id">MODULE_02</span>
+      </div>
+
+      <!-- ─── IDLE STATE ─────────────────────────────────────── -->
+      <div class="output-state output-state--idle" id="stateIdle">
+        <div class="idle-art" aria-hidden="true">
+          <div class="idle-ring idle-ring--1"></div>
+          <div class="idle-ring idle-ring--2"></div>
+          <div class="idle-ring idle-ring--3"></div>
+          <div class="idle-icon">⬡</div>
+        </div>
+        <p class="idle-text">SISTEM STANDBY</p>
+        <p class="idle-subtext">Isi data pasien dan capture foto<br/>untuk memulai proses analisis AI.</p>
+        <div class="idle-ticker" id="idleTicker" aria-live="polite">
+          &gt; AWAITING_INPUT...
+        </div>
+      </div>
+
+      <!-- ─── LOADING STATE ──────────────────────────────────── -->
+      <div class="output-state output-state--loading" id="stateLoading" hidden>
+        <div class="loading-terminal" id="loadingTerminal" role="status" aria-live="polite">
+          <!-- Terminal lines injected by JS -->
+        </div>
+        <div class="loading-progress">
+          <div class="progress-bar">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+          <span class="progress-label" id="progressLabel">0%</span>
+        </div>
+      </div>
+
+      <!-- ─── RESULT STATE ───────────────────────────────────── -->
+      <div class="output-state output-state--result" id="stateResult" hidden>
+
+        <!-- Result Header -->
+        <div class="result-header">
+          <div class="result-header__left">
+            <span class="result-header__label">DIAGNOSTIC REPORT</span>
+            <span class="result-header__id" id="resultId">ID#----</span>
+          </div>
+          <div class="result-header__right">
+            <span class="result-timestamp" id="resultTimestamp">--:--:--</span>
+          </div>
+        </div>
+
+        <!-- Subject Info Bar -->
+        <div class="subject-bar">
+          <div class="subject-field">
+            <span class="subject-field__label">NAMA</span>
+            <span class="subject-field__value" id="rNama">—</span>
+          </div>
+          <div class="subject-field">
+            <span class="subject-field__label">USIA</span>
+            <span class="subject-field__value" id="rUsia">— BLN</span>
+          </div>
+          <div class="subject-field">
+            <span class="subject-field__label">GENDER</span>
+            <span class="subject-field__value" id="rGender">—</span>
+          </div>
+          <div class="subject-field">
+            <span class="subject-field__label">TINGGI</span>
+            <span class="subject-field__value" id="rTinggi">— CM</span>
+          </div>
+        </div>
+
+        <!-- Z-Score Gauge -->
+        <div class="zscore-module">
+          <div class="zscore-label">
+            <span>Z-SCORE INDEX</span>
+            <span class="zscore-formula">HAZ = (TB − Median) / SD</span>
+          </div>
+          <div class="zscore-gauge">
+            <div class="gauge-track">
+              <div class="gauge-zone gauge-zone--severe"></div>
+              <div class="gauge-zone gauge-zone--moderate"></div>
+              <div class="gauge-zone gauge-zone--mild"></div>
+              <div class="gauge-zone gauge-zone--normal"></div>
+              <div class="gauge-needle" id="gaugeNeedle"></div>
+            </div>
+            <div class="gauge-labels">
+              <span>-4</span><span>-3</span><span>-2</span>
+              <span>-1</span><span>0</span><span>+1</span><span>+2</span>
+            </div>
+          </div>
+          <div class="zscore-value-row">
+            <span class="zscore-number" id="zscoreDisplay">—</span>
+            <span class="zscore-unit">SD</span>
+          </div>
+        </div>
+
+        <!-- Status Badge -->
+        <div class="status-badge-module">
+          <div class="status-badge" id="statusBadge">
+            <span class="status-badge__icon" id="statusIcon">—</span>
+            <div class="status-badge__text">
+              <span class="status-badge__label">STATUS DIAGNOSIS</span>
+              <span class="status-badge__value" id="statusValue">—</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- WHO Reference -->
+        <div class="who-reference">
+          <span class="who-ref__label">REF MEDIAN WHO</span>
+          <span class="who-ref__val" id="whoMedian">—</span>
+          <span class="who-ref__label">SD WHO</span>
+          <span class="who-ref__val" id="whoSD">—</span>
+        </div>
+
+        <!-- Clinical Recommendations -->
+        <div class="clinical-module">
+          <div class="clinical-module__header">
+            <span class="clinical-module__icon">⚕</span>
+            <span>REKOMENDASI KLINIS</span>
+            <span class="clinical-module__count" id="clinicalCount">0 PROTOKOL</span>
+          </div>
+          <div class="clinical-list" id="clinicalList">
+            <!-- Injected by JS -->
+          </div>
+        </div>
+
+        <!-- Raw JSON Accordion -->
+        <details class="raw-json-accordion">
+          <summary class="raw-json-accordion__toggle">
+            <span>▶ RAW API RESPONSE</span>
+          </summary>
+          <pre class="raw-json-body" id="rawJsonDisplay"></pre>
+        </details>
+
+        <!-- Reset Button -->
+        <button class="btn btn--ghost btn--reset" id="btnReset" type="button">
+          <span class="btn-icon">↺</span>
+          <span class="btn-text">RESET SISTEM</span>
+        </button>
+
+      </div>
+
+      <!-- ─── ERROR STATE ────────────────────────────────────── -->
+      <div class="output-state output-state--error" id="stateError" hidden>
+        <div class="error-icon" aria-hidden="true">⚠</div>
+        <p class="error-title">KONEKSI PIPELINE GAGAL</p>
+        <p class="error-msg" id="errorMsg">Unknown error.</p>
+        <pre class="error-trace" id="errorTrace"></pre>
+        <button class="btn btn--ghost btn--reset" id="btnResetError" type="button">
+          <span class="btn-icon">↺</span>
+          <span class="btn-text">COBA LAGI</span>
+        </button>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       FOOTER STATUS BAR
+  ═══════════════════════════════════════════════════════════ -->
+  <footer class="footer-bar" role="contentinfo">
+    <span>VITA AI SYSTEM © 2024</span>
+    <span class="footer-sep">│</span>
+    <span>YOLOv8-POSE ENGINE</span>
+    <span class="footer-sep">│</span>
+    <span>WHO GROWTH MATRIX INTEGRATED</span>
+    <span class="footer-sep">│</span>
+    <span id="footerStatus">STANDBY</span>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
